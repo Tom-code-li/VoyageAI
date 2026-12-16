@@ -1,6 +1,7 @@
 package com.example.travelassistant.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.example.travelassistant.common.ItineraryStatus;
 import com.example.travelassistant.dto.AuthRequest;
 import com.example.travelassistant.dto.UserProfileResponse;
 import com.example.travelassistant.dto.UserProfileUpdateRequest;
@@ -113,7 +114,8 @@ public class UserServiceImpl implements UserService {
         response.setRole(StringUtils.defaultIfBlank(user.getRole(), "USER"));
         response.setCreateTime(user.getCreateTime());
         Long itineraryCount = itineraryMapper.selectCount(new LambdaQueryWrapper<Itinerary>()
-                .eq(Itinerary::getUserId, user.getId()));
+                .eq(Itinerary::getUserId, user.getId())
+                .and(wrapper -> wrapper.eq(Itinerary::getStatus, ItineraryStatus.SAVED).or().isNull(Itinerary::getStatus)));
         response.setItineraryCount(itineraryCount);
         return response;
     }

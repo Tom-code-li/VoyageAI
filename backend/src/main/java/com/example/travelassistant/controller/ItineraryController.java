@@ -1,45 +1,55 @@
 package com.example.travelassistant.controller;
 
 import com.example.travelassistant.common.Result;
-import com.example.travelassistant.dto.AiGenerateRequest;
 import com.example.travelassistant.dto.AgentSessionResponse;
+import com.example.travelassistant.dto.AiGenerateRequest;
+import com.example.travelassistant.dto.ChatMessageDTO;
 import com.example.travelassistant.dto.DayRoutePlanResponse;
 import com.example.travelassistant.dto.ItineraryDetailResponse;
 import com.example.travelassistant.dto.ItineraryListItemVO;
 import com.example.travelassistant.dto.ItinerarySaveResponse;
 import com.example.travelassistant.dto.RoutePlanRequest;
 import com.example.travelassistant.dto.SaveItineraryRequest;
+import com.example.travelassistant.exception.BusinessException;
 import com.example.travelassistant.service.ItineraryService;
 import jakarta.validation.Valid;
-import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+import java.io.IOException;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Executor;
 
 /**
  * 行程相关控制器。
- * 这里聚合了前端“智能规划”页和“我的行程”页所依赖的主要接口：
- * 1. AI 生成或继续修改一份行程草稿
- * 2. 基于某一天的景点顺序规划路线
- * 3. 把当前草稿正式保存为用户行程
- * 4. 查询、删除行程及其明细
- *
- * 这个类本身只负责路由分发和参数校验，
- * 具体业务逻辑都下沉在 ItineraryServiceImpl 中。
+ * 提供同步与 SSE 流式 AI 规划、单日路线计算、行程保存及查询删除接口。
  */
+@Slf4j
 @RestController
 @RequestMapping("/api/itinerary")
-@RequiredArgsConstructor
 public class ItineraryController {
 
+    private static final long SSE_TIMEOUT_MILLIS = 180_000L;
+
     private final ItineraryService itineraryService;
+    private final Executor plannerStreamExecutor;
+
+    public ItineraryController(ItineraryService itineraryService,
+                               @Qualifier("plannerStreamExecutor") Executor plannerStreamExecutor) {
+        this.itineraryService = itineraryService;
+        this.plannerStreamExecutor = plannerStreamExecutor;
+    }
 
     @PostMapping("/ai/generate")
     public Result<AgentSessionResponse> generate(@Valid @RequestBody AiGenerateRequest request) {
@@ -47,67 +57,79 @@ public class ItineraryController {
     }
 
     /**
-     * 为草稿中的某一天生成实际路线信息。
-     * 返回值中会包含：
-     * - 点位列表
-     * - 路线步骤
-     * - 距离、时长
-     * - 自然语言路线摘要
+     * SSE 流式生成行程草稿：实时推送需求解析、AI 工具调用、并发 POI 补全进度，最终返回完整会话结果。
      */
+    @PostMapping(value = "/ai/generate/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter generateStream(@Valid @RequestBody AiGenerateRequest request) {
+        SseEmitter emitter = new SseEmitter(SSE_TIMEOUT_MILLIS);
+        plannerStreamExecutor.execute(() -> {
+            try {
+                AgentSessionResponse session = itineraryService.generateDraft(request, (stage, message, tool) -> {
+                    Map<String, Object> progress = new LinkedHashMap<>();
+                    progress.put("stage", stage);
+                    progress.put("message", message);
+                    if (tool != null) {
+                        progress.put("tool", tool);
+                    }
+                    sendEventQuietly(emitter, "progress", progress);
+                });
+                sendEventQuietly(emitter, "result", session);
+                emitter.complete();
+            } catch (BusinessException exception) {
+                log.warn("SSE 行程规划业务异常: {}", exception.getMessage());
+                sendEventQuietly(emitter, "error", Map.of("code", 400, "message", exception.getMessage()));
+                emitter.complete();
+            } catch (Exception exception) {
+                log.error("SSE 行程规划内部异常: {}", exception.getMessage(), exception);
+                sendEventQuietly(emitter, "error", Map.of("code", 500, "message", "生成行程失败，请稍后重试"));
+                emitter.complete();
+            }
+        });
+        return emitter;
+    }
+
     @PostMapping("/route/day")
     public Result<DayRoutePlanResponse> planDayRoute(@Valid @RequestBody RoutePlanRequest request) {
         return Result.success(itineraryService.planDayRoute(request));
     }
 
-    /**
-     * 保存当前草稿。
-     * 前端会把最终确认后的 dailySchedules 直接传回后端，
-     * 后端据此重写 itinerary_detail 和 itinerary_day_plan。
-     */
     @PostMapping("/save")
     public Result<ItinerarySaveResponse> save(@Valid @RequestBody SaveItineraryRequest request) {
         return Result.success(itineraryService.saveItinerary(request));
     }
 
-    /**
-     * 查询单条行程详情。
-     * 该接口返回的结构是“行程 -> 每天 -> 景点列表”的树状结构，
-     * 适合前端详情页用时间轴或按天分组方式展示。
-     */
     @GetMapping("/{id}")
     public Result<ItineraryDetailResponse> detail(@PathVariable Long id) {
         return Result.success(itineraryService.getItineraryDetail(id));
     }
 
-    /**
-     * 查询某个用户的行程列表。
-     * 这里保留了 status 参数，是为了兼容更早期的筛选设计；
-     * 当前版本主要按 userId 维度返回该用户的全部行程。
-     */
-    @GetMapping("/user/{userId}")
-    public Result<List<ItineraryListItemVO>> userList(@PathVariable Long userId,
-                                                      @RequestParam(required = false) Integer status) {
-        return Result.success(itineraryService.listUserItineraries(userId, status));
+    @GetMapping("/{id}/messages")
+    public Result<List<ChatMessageDTO>> messages(@PathVariable Long id) {
+        return Result.success(itineraryService.listItineraryMessages(id));
     }
 
-    /**
-     * 删除某条行程中的单个景点安排。
-     * 删除后并不会删除 attraction 主表中的景点基础信息，
-     * 只是把这条行程明细移除，并同步减少景点引用次数。
-     */
+    @GetMapping("/user/{userId}")
+    public Result<List<ItineraryListItemVO>> userList(@PathVariable Long userId) {
+        return Result.success(itineraryService.listUserItineraries(userId));
+    }
+
     @DeleteMapping("/detail/{detailId}")
     public Result<Void> deleteDetail(@PathVariable Long detailId) {
         itineraryService.deleteDetail(detailId);
         return Result.success("删除成功", null);
     }
 
-    /**
-     * 删除整条行程。
-     * 会同时清理 itinerary、itinerary_detail、chat_message、itinerary_day_plan 等关联数据。
-     */
     @DeleteMapping("/{id}")
     public Result<Void> deleteItinerary(@PathVariable Long id) {
         itineraryService.deleteItinerary(id);
         return Result.success("删除成功", null);
+    }
+
+    private void sendEventQuietly(SseEmitter emitter, String eventName, Object data) {
+        try {
+            emitter.send(SseEmitter.event().name(eventName).data(data, MediaType.APPLICATION_JSON));
+        } catch (IOException | IllegalStateException exception) {
+            log.debug("SSE 客户端连接已关闭，忽略推送事件 {}: {}", eventName, exception.getMessage());
+        }
     }
 }

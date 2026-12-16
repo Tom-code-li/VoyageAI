@@ -1,14 +1,20 @@
 <script setup>
-import * as echarts from 'echarts'
+import * as echarts from 'echarts/core'
+import { BarChart } from 'echarts/charts'
+import { GridComponent, TooltipComponent } from 'echarts/components'
+import { CanvasRenderer } from 'echarts/renderers'
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import StatCard from '@/components/StatCard.vue'
 import api from '@/services/api'
+
+echarts.use([BarChart, GridComponent, TooltipComponent, CanvasRenderer])
 
 const loading = ref(false)
 const summary = ref({
   attractionCount: 0,
   itineraryCount: 0,
   userCount: 0,
+  avgAttractionsPerItinerary: 0,
 })
 const cityDistribution = ref([])
 const cityChartRef = ref()
@@ -17,15 +23,13 @@ let cityChart
 async function loadData() {
   loading.value = true
   try {
-    const [summaryRes, cityRes, userCountRes] = await Promise.all([
+    const [summaryRes, cityRes] = await Promise.all([
       api.get('/dashboard/summary'),
       api.get('/attraction/cityDistribution'),
-      api.get('/dashboard/userCount'),
     ])
     summary.value = {
       ...summary.value,
       ...summaryRes,
-      userCount: userCountRes,
     }
     cityDistribution.value = cityRes || []
     await nextTick()
@@ -99,7 +103,7 @@ onBeforeUnmount(() => {
       <StatCard title="当前系统用户数量" :value="summary.userCount" subtitle="" tone="#14b8a6" />
       <StatCard title="图鉴景点总数" :value="summary.attractionCount" subtitle="" tone="#0f766e" />
       <StatCard title="系统行程总数" :value="summary.itineraryCount" subtitle="" tone="#14b8a6" />
-      <StatCard title="平均内容覆盖" :value="summary.itineraryCount ? Math.max(1, Math.round(summary.attractionCount / summary.itineraryCount)) : 0" subtitle="每条行程平均景点数（估算）" tone="#0f766e" />
+      <StatCard title="平均行程景点数" :value="summary.avgAttractionsPerItinerary ?? 0" subtitle="每条已保存行程平均景点数" tone="#0f766e" />
     </section>
 
     <section class="glass-card" style="padding: 22px">

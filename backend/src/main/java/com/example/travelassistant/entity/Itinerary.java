@@ -20,5 +20,7 @@ public class Itinerary {
 
     private String city;
 
+    private String status;
+
     private LocalDateTime createTime;
 }

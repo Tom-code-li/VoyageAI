@@ -15,9 +15,9 @@ INSERT INTO attraction (city, name, description, image_url, reference_count, pla
 ('上海', '外滩', '外滩兼具城市天际线与老建筑风貌，傍晚和夜景尤其出彩，周边本帮菜与甜品店密集。', 'https://images.unsplash.com/photo-1508057198894-247b23fe5ade?auto=format&fit=crop&w=1200&q=80', 11, 2.0, 121.490317, 31.241701),
 ('西安', '大唐不夜城', '大唐不夜城夜间氛围感极强，适合边逛边看演出，附近可安排肉夹馍、甑糕等陕西风味。', 'https://images.unsplash.com/photo-1549893075-7ce4c78fdb6f?auto=format&fit=crop&w=1200&q=80', 7, 3.0, 108.967055, 34.219302);
 
-INSERT INTO itinerary (user_id, title, city) VALUES
-(1, '北京3日经典人文慢游', '北京'),
-(1, '成都2日美食文化行', '成都');
+INSERT INTO itinerary (user_id, title, city, status) VALUES
+(1, '北京3日经典人文慢游', '北京', 'SAVED'),
+(1, '成都2日美食文化行', '成都', 'SAVED');
 
 INSERT INTO itinerary_detail (itinerary_id, attraction_id, day_number, sort_order) VALUES
 (1, 1, 1, 1),

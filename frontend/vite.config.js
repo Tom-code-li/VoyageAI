@@ -11,6 +11,31 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: 'vue-vendor',
+              test: /[\\/]node_modules[\\/](vue|vue-router|pinia|axios)[\\/]/,
+              priority: 20,
+            },
+            {
+              name: 'element-plus',
+              test: /[\\/]node_modules[\\/](element-plus|@element-plus)[\\/]/,
+              priority: 15,
+            },
+            {
+              name: 'echarts',
+              test: /[\\/]node_modules[\\/](echarts|zrender)[\\/]/,
+              priority: 15,
+            },
+          ],
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     proxy: {

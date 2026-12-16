@@ -86,24 +86,33 @@ const router = createRouter({
 
 router.beforeEach((to) => {
   const authStore = useAuthStore()
+  const homeRoute = authStore.isAdmin ? { name: 'dashboard' } : { name: 'itineraries' }
+
   if (!to.meta.public && !authStore.isLoggedIn) {
     return { name: 'login', query: { redirect: to.fullPath } }
   }
   if (to.meta.public && authStore.isLoggedIn) {
-    return { name: 'dashboard' }
-  }
-  if (to.name === 'dashboard' && authStore.isLoggedIn && !authStore.isAdmin) {
-    return { name: 'itineraries' }
+    return homeRoute
   }
   if (to.meta.requiresAdmin && !authStore.isAdmin) {
-    ElMessage.warning('您无权访问管理员控制台')
-    return { name: 'dashboard' }
+    if (to.name !== 'dashboard') {
+      ElMessage.warning('您无权访问管理员控制台')
+    }
+    return { name: 'itineraries' }
   }
   if (to.meta.userOnly && authStore.isAdmin) {
     ElMessage.warning('管理员账号不进入用户行程功能')
     return { name: 'dashboard' }
   }
   return true
+})
+
+router.afterEach((to) => {
+  const authStore = useAuthStore()
+  const pageTitle = authStore.isAdmin && to.name === 'attractions'
+    ? '基础图鉴管理'
+    : to.meta?.title
+  document.title = pageTitle ? `${pageTitle} · VoyageAI` : 'VoyageAI 智能旅行规划'
 })
 
 export default router

@@ -1,17 +1,27 @@
-export function buildBaikeKeyword(name, city = '') {
-  const normalizedName = `${name || ''}`.trim()
-  return normalizedName
+export function buildBaikeKeyword(name) {
+  return `${name || ''}`.trim()
 }
 
-export function buildBaikeUrl(name, city = '') {
-  const keyword = buildBaikeKeyword(name, city)
+export function buildBaikeUrl(name) {
+  const keyword = buildBaikeKeyword(name)
   return keyword
     ? `https://baike.baidu.com/item/${encodeURIComponent(keyword)}`
     : ''
 }
 
-export function openBaikePage(name, city = '') {
-  const url = buildBaikeUrl(name, city)
+export function buildAmapUrl(name, city = '', longitude = null, latitude = null) {
+  const keyword = buildBaikeKeyword(name)
+  if (!keyword) {
+    return ''
+  }
+  if (longitude != null && latitude != null && `${longitude}` !== '' && `${latitude}` !== '') {
+    return `https://uri.amap.com/marker?position=${encodeURIComponent(`${longitude},${latitude}`)}&name=${encodeURIComponent(keyword)}`
+  }
+  return `https://ditu.amap.com/search?query=${encodeURIComponent(`${city || ''}${keyword}`)}`
+}
+
+export function openBaikePage(name) {
+  const url = buildBaikeUrl(name)
   if (!url) {
     return false
   }

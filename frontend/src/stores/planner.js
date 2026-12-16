@@ -5,6 +5,9 @@ const REQUEST_KEY = 'travel-assistant-request'
 const MESSAGE_KEY = 'travel-assistant-messages'
 const ITINERARY_KEY = 'travel-assistant-itinerary-id'
 const MODIFIED_KEY = 'travel-assistant-is-modified'
+const FALLBACK_KEY = 'travel-assistant-ai-fallback'
+const FALLBACK_REASON_KEY = 'travel-assistant-fallback-reason'
+const TOOL_TRACES_KEY = 'travel-assistant-tool-traces'
 
 export const usePlannerStore = defineStore('planner', {
   state: () => ({
@@ -14,6 +17,9 @@ export const usePlannerStore = defineStore('planner', {
     messages: JSON.parse(sessionStorage.getItem(MESSAGE_KEY) || '[]'),
     itineraryId: JSON.parse(sessionStorage.getItem(ITINERARY_KEY) || 'null'),
     isModified: JSON.parse(sessionStorage.getItem(MODIFIED_KEY) || 'false'),
+    aiFallback: JSON.parse(sessionStorage.getItem(FALLBACK_KEY) || 'false'),
+    fallbackReason: JSON.parse(sessionStorage.getItem(FALLBACK_REASON_KEY) || '""'),
+    toolTraces: JSON.parse(sessionStorage.getItem(TOOL_TRACES_KEY) || '[]'),
   }),
   actions: {
     persistState() {
@@ -22,6 +28,9 @@ export const usePlannerStore = defineStore('planner', {
       sessionStorage.setItem(REQUEST_KEY, JSON.stringify(this.requestContext))
       sessionStorage.setItem(MESSAGE_KEY, JSON.stringify(this.messages))
       sessionStorage.setItem(MODIFIED_KEY, JSON.stringify(this.isModified))
+      sessionStorage.setItem(FALLBACK_KEY, JSON.stringify(this.aiFallback))
+      sessionStorage.setItem(FALLBACK_REASON_KEY, JSON.stringify(this.fallbackReason))
+      sessionStorage.setItem(TOOL_TRACES_KEY, JSON.stringify(this.toolTraces))
     },
     setSession(session, requestContext) {
       this.itineraryId = session?.itineraryId ?? null
@@ -29,6 +38,9 @@ export const usePlannerStore = defineStore('planner', {
       this.draft = session?.currentDraft ?? null
       this.requestContext = requestContext
       this.messages = session?.messages ?? []
+      this.aiFallback = Boolean(session?.aiFallback)
+      this.fallbackReason = session?.fallbackReason || ''
+      this.toolTraces = session?.toolTraces || []
       this.isModified = false
       this.persistState()
     },
@@ -62,11 +74,17 @@ export const usePlannerStore = defineStore('planner', {
       this.messages = []
       this.itineraryId = null
       this.isModified = false
+      this.aiFallback = false
+      this.fallbackReason = ''
+      this.toolTraces = []
       sessionStorage.removeItem(DRAFT_KEY)
       sessionStorage.removeItem(REQUEST_KEY)
       sessionStorage.removeItem(MESSAGE_KEY)
       sessionStorage.removeItem(ITINERARY_KEY)
       sessionStorage.removeItem(MODIFIED_KEY)
+      sessionStorage.removeItem(FALLBACK_KEY)
+      sessionStorage.removeItem(FALLBACK_REASON_KEY)
+      sessionStorage.removeItem(TOOL_TRACES_KEY)
     },
   },
 })

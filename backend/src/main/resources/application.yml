@@ -4,6 +4,10 @@ server:
 spring:
   application:
     name: travel-assistant
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:travel_assistant}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
@@ -28,9 +32,23 @@ management:
 
 app:
   ai:
-    enabled: ${AI_ENABLED:false}
+    enabled: ${AI_ENABLED:true}
     base-url: ${AI_BASE_URL:https://api.deepseek.com}
-    api-key: ${AI_API_KEY:}
+    api-key: ${AI_API_KEY:${DEEPSEEK_API_KEY:}}
     model: ${AI_MODEL:deepseek-chat}
+    connect-timeout-seconds: ${AI_CONNECT_TIMEOUT_SECONDS:10}
+    read-timeout-seconds: ${AI_READ_TIMEOUT_SECONDS:90}
+    enable-tools: ${AI_ENABLE_TOOLS:true}
+    max-tool-rounds: ${AI_MAX_TOOL_ROUNDS:4}
+    enable-json-mode: ${AI_ENABLE_JSON_MODE:true}
+    rate-limit-enabled: ${AI_RATE_LIMIT_ENABLED:true}
+    rate-limit-max-requests: ${AI_RATE_LIMIT_MAX_REQUESTS:10}
+    rate-limit-window-seconds: ${AI_RATE_LIMIT_WINDOW_SECONDS:60}
   amap:
     web-service-key: ${AMAP_WEB_SERVICE_KEY:}
+    connect-timeout-seconds: ${AMAP_CONNECT_TIMEOUT_SECONDS:5}
+    read-timeout-seconds: ${AMAP_READ_TIMEOUT_SECONDS:8}
+    poi-concurrency: ${AMAP_POI_CONCURRENCY:4}
+    poi-cache-ttl-minutes: ${AMAP_POI_CACHE_TTL_MINUTES:180}
+    route-cache-ttl-minutes: ${AMAP_ROUTE_CACHE_TTL_MINUTES:30}
+    weather-cache-ttl-minutes: ${AMAP_WEATHER_CACHE_TTL_MINUTES:60}

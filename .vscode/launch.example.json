@@ -28,6 +28,8 @@
         "AI_BASE_URL": "https://api.deepseek.com",
         "AI_API_KEY": "your-ai-api-key",
         "AI_MODEL": "deepseek-chat",
+        "AI_ENABLE_TOOLS": "true",
+        "AI_ENABLE_JSON_MODE": "true",
         "AMAP_WEB_SERVICE_KEY": "your-amap-web-service-key"
       }
     }

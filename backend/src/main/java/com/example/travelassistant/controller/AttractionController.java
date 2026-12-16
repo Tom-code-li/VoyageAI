@@ -2,11 +2,14 @@ package com.example.travelassistant.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.example.travelassistant.common.Result;
+import com.example.travelassistant.dto.AttractionCandidateVO;
 import com.example.travelassistant.dto.AttractionCreateRequest;
+import com.example.travelassistant.dto.AttractionGuideResponse;
 import com.example.travelassistant.dto.AttractionUpdateRequest;
 import com.example.travelassistant.dto.ChartItemVO;
 import com.example.travelassistant.entity.Attraction;
 import com.example.travelassistant.service.AttractionService;
+import com.example.travelassistant.service.attraction.AttractionGuideService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -28,6 +31,21 @@ import java.util.Map;
 public class AttractionController {
 
     private final AttractionService attractionService;
+    private final AttractionGuideService attractionGuideService;
+
+    @GetMapping("/guide")
+    public Result<AttractionGuideResponse> guide(@RequestParam String name,
+                                                 @RequestParam(required = false) String city,
+                                                 @RequestParam(required = false) Long attractionId) {
+        return Result.success(attractionGuideService.getAttractionGuide(name, city, attractionId));
+    }
+
+    @GetMapping("/search")
+    public Result<List<AttractionCandidateVO>> search(@RequestParam(required = false) String city,
+                                                      @RequestParam String keyword,
+                                                      @RequestParam(defaultValue = "8") int limit) {
+        return Result.success(attractionGuideService.searchCandidates(city, keyword, limit));
+    }
 
     @GetMapping("/page")
     public Result<Map<String, Object>> page(@RequestParam(defaultValue = "1") long current,
